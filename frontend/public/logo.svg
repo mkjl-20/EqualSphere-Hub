@@ -1,0 +1,29 @@
+<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stopColor="#2563EB" />
+      <stop offset="100%" stopColor="#3B82F6" />
+    </linearGradient>
+  </defs>
+
+  {/* Back part of the Saturn ring - Enlarged */}
+  <path
+    d="M5 65 A 55 22 -20 0 1 95 35"
+    stroke="url(#ringGradient)"
+    strokeWidth="6"
+    strokeLinecap="round"
+    opacity="0.4"
+  />
+
+  {/* The Equal Sign (=) - Enlarged */}
+  <rect x="28" y="42" width="44" height="6" rx="3" fill="#2563EB" />
+  <rect x="28" y="52" width="44" height="6" rx="3" fill="#2563EB" />
+
+  {/* Front part of the Saturn ring - Enlarged */}
+  <path
+    d="M95 35 A 55 22 -20 0 1 5 65"
+    stroke="url(#ringGradient)"
+    strokeWidth="6"
+    strokeLinecap="round"
+  />
+</svg>

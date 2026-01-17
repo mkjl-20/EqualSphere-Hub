@@ -8,13 +8,13 @@ import { relations } from "drizzle-orm";
 export const sessions = pgTable("sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   anonymousId: varchar("anonymous_id").notNull().unique(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 // Issue categories for classification
 export const categories = [
   "bullying",
-  "discrimination", 
+  "discrimination",
   "harassment",
   "domestic_violence",
   "workplace_abuse",
@@ -33,10 +33,10 @@ export const threads = pgTable("threads", {
   title: text("title").notNull(),
   content: text("content").notNull(),
   category: varchar("category").notNull(),
-  supportCount: integer("support_count").default(0).notNull(),
   replyCount: integer("reply_count").default(0).notNull(),
   isPrivate: boolean("is_private").default(false).notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  userId: integer("user_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 // Thread replies
@@ -46,7 +46,8 @@ export const replies = pgTable("replies", {
   anonymousId: varchar("anonymous_id").notNull(),
   displayId: varchar("display_id").notNull(),
   content: text("content").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  userId: integer("user_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 // Uploaded evidence files
@@ -59,7 +60,7 @@ export const files = pgTable("files", {
   mimeType: text("mime_type").notNull(),
   size: integer("size").notNull(),
   isSensitive: boolean("is_sensitive").default(true).notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 // AI conversation messages
@@ -70,16 +71,11 @@ export const aiMessages = pgTable("ai_messages", {
   role: varchar("role").notNull(), // "user" or "assistant"
   content: text("content").notNull(),
   suggestedCategory: varchar("suggested_category"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 // Support reactions on threads
-export const supports = pgTable("supports", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  threadId: varchar("thread_id").notNull(),
-  anonymousId: varchar("anonymous_id").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+
 
 // Resources directory
 export const resources = pgTable("resources", {
@@ -91,14 +87,24 @@ export const resources = pgTable("resources", {
   contactValue: text("contact_value").notNull(),
   isEmergency: boolean("is_emergency").default(false).notNull(),
   is24Hours: boolean("is_24_hours").default(false).notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Notifications
+export const notifications = pgTable("notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: integer("user_id").notNull(),
+  type: varchar("type").notNull(), // e.g., "reply"
+  relatedId: varchar("related_id").notNull(), // threadId
+  content: text("content").notNull(),
+  isRead: boolean("is_read").default(false).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 // Relations
 export const threadsRelations = relations(threads, ({ many }) => ({
   replies: many(replies),
   files: many(files),
-  supports: many(supports),
 }));
 
 export const repliesRelations = relations(replies, ({ one }) => ({
@@ -115,17 +121,16 @@ export const filesRelations = relations(files, ({ one }) => ({
   }),
 }));
 
-export const supportsRelations = relations(supports, ({ one }) => ({
-  thread: one(threads, {
-    fields: [supports.threadId],
-    references: [threads.id],
+export const notificationsRelations = relations(notifications, ({ one }) => ({
+  user: one(users, {
+    fields: [notifications.userId],
+    references: [users.id],
   }),
 }));
 
 // Insert schemas
 export const insertThreadSchema = createInsertSchema(threads).omit({
   id: true,
-  supportCount: true,
   replyCount: true,
   createdAt: true,
 });
@@ -145,12 +150,12 @@ export const insertAiMessageSchema = createInsertSchema(aiMessages).omit({
   createdAt: true,
 });
 
-export const insertSupportSchema = createInsertSchema(supports).omit({
+export const insertResourceSchema = createInsertSchema(resources).omit({
   id: true,
   createdAt: true,
 });
 
-export const insertResourceSchema = createInsertSchema(resources).omit({
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
   id: true,
   createdAt: true,
 });
@@ -168,23 +173,37 @@ export type InsertFile = z.infer<typeof insertFileSchema>;
 export type AiMessage = typeof aiMessages.$inferSelect;
 export type InsertAiMessage = z.infer<typeof insertAiMessageSchema>;
 
-export type Support = typeof supports.$inferSelect;
-export type InsertSupport = z.infer<typeof insertSupportSchema>;
+
 
 export type Resource = typeof resources.$inferSelect;
 export type InsertResource = z.infer<typeof insertResourceSchema>;
 
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+
 // Legacy user schema for compatibility
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  securityQuestion: text("security_question").notNull(),
+  securityAnswer: text("security_answer").notNull(),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
+  securityQuestion: true,
+  securityAnswer: true,
 });
+
+export const securityQuestions = [
+  "What is your mother's maiden name?",
+  "What was the name of your first pet?",
+  "What suggests your favorite color?",
+  "What city were you born in?",
+  "What is the name of your favorite teacher?"
+];
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
